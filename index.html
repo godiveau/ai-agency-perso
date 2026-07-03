@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Agency Agents Viewer</title>
+  <script src="agents-data.js"></script>
+  <style>
+    :root{--bg:#f6f7fb;--card:#fff;--text:#172033;--muted:#667085;--line:#e5e7eb;--accent:#000091;--accent2:#1212ff;--shadow:0 16px 40px rgba(15,23,42,.08);--radius:18px}
+    *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
+    header{background:linear-gradient(135deg,#000091,#1212ff);color:white;padding:34px 28px 28px} header h1{margin:0;font-size:clamp(28px,4vw,46px);letter-spacing:-.03em} header p{margin:8px 0 0;max-width:850px;color:#eef2ff;font-size:17px}.stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.pill{border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:7px 11px;background:rgba(255,255,255,.12);font-weight:650;font-size:13px}
+    .wrap{padding:22px;max-width:1440px;margin:0 auto}.toolbar{position:sticky;top:0;z-index:5;background:rgba(246,247,251,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:14px 0 16px}.toolbar-inner{display:grid;grid-template-columns:1fr 230px 160px;gap:12px;align-items:center}.search,input,select{width:100%;border:1px solid var(--line);border-radius:14px;background:white;color:var(--text);padding:12px 14px;font-size:15px;outline:none}.search:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,0,145,.10)}
+    .layout{display:grid;grid-template-columns:minmax(320px,460px) 1fr;gap:18px;margin-top:18px}.list{display:grid;gap:10px;align-content:start}.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 4px 14px rgba(15,23,42,.04);padding:14px;cursor:pointer;transition:.15s}.card:hover{transform:translateY(-1px);box-shadow:var(--shadow);border-color:#c7d2fe}.card.active{outline:3px solid rgba(0,0,145,.18);border-color:var(--accent)}.card-title{display:flex;gap:10px;align-items:flex-start;font-weight:800;font-size:16px}.emoji{font-size:24px;line-height:1}.desc{color:var(--muted);font-size:13px;line-height:1.35;margin:8px 0 10px}.meta{display:flex;gap:6px;flex-wrap:wrap}.tag{background:#f2f4f7;color:#344054;border:1px solid #e4e7ec;border-radius:999px;padding:4px 8px;font-size:12px;font-weight:650;text-transform:capitalize}
+    .detail{position:sticky;top:86px;align-self:start;background:var(--card);border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);overflow:hidden}.detail-head{padding:22px;border-bottom:1px solid var(--line);display:flex;gap:14px;align-items:flex-start}.detail h2{margin:0;font-size:28px;letter-spacing:-.02em}.detail .desc{font-size:15px}.actions{display:flex;gap:10px;flex-wrap:wrap;padding:14px 22px;border-bottom:1px solid var(--line)}button{border:0;border-radius:12px;padding:10px 13px;font-weight:800;cursor:pointer}button.primary{background:var(--accent);color:white}button.secondary{background:#eef2ff;color:#000091}button.ghost{background:#f8fafc;color:#344054;border:1px solid var(--line)}.content{padding:0 22px 22px;max-height:calc(100vh - 250px);overflow:auto}.content pre{white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;font-size:13px;line-height:1.55;background:#0f172a;color:#e5e7eb;border-radius:16px;padding:18px}.empty{padding:40px;text-align:center;color:var(--muted);background:white;border:1px dashed var(--line);border-radius:20px}.countline{color:var(--muted);font-size:14px;margin:14px 2px 0}.hint{font-size:12px;color:var(--muted);padding:0 22px 16px}.favorite{margin-left:auto}.fav{color:#b42318}.toast{position:fixed;right:20px;bottom:20px;background:#101828;color:white;border-radius:14px;padding:12px 14px;box-shadow:var(--shadow);opacity:0;transform:translateY(8px);transition:.2s}.toast.show{opacity:1;transform:translateY(0)}
+    @media (max-width:980px){.toolbar-inner{grid-template-columns:1fr}.layout{grid-template-columns:1fr}.detail{position:relative;top:auto}.content{max-height:none}}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Agency Agents Viewer</h1>
+    <p>Catalogue local pour explorer, filtrer et copier les agents spécialisés du dépôt Agency Agents.</p>
+    <div class="stats" id="stats"></div>
+  </header>
+  <main class="wrap">
+    <div class="toolbar"><div class="toolbar-inner">
+      <input id="q" class="search" placeholder="Rechercher : Drupal, PHP, security, product, code review…" autofocus />
+      <select id="division"><option value="">Toutes les divisions</option></select>
+      <select id="view"><option value="all">Tous les agents</option><option value="fav">Favoris seulement</option></select>
+    </div><div class="countline" id="countline"></div></div>
+    <div class="layout"><section class="list" id="list"></section><aside class="detail" id="detail"></aside></div>
+  </main>
+  <div class="toast" id="toast">Copié</div>
+<script>
+const agents = window.AGENCY_AGENTS || [];
+const $ = s => document.querySelector(s);
+const list = $('#list'), detail = $('#detail'), q = $('#q'), division = $('#division'), view = $('#view');
+const favorites = new Set(JSON.parse(localStorage.getItem('agencyAgentFavorites') || '[]'));
+let selected = agents[0]?.id;
+const normalize = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const divisions = [...new Set(agents.map(a=>a.division))].sort();
+divisions.forEach(d=>{const o=document.createElement('option'); o.value=d; o.textContent=`${label(d)} (${agents.filter(a=>a.division===d).length})`; division.appendChild(o);});
+$('#stats').innerHTML = `<span class="pill">${agents.length} agents</span><span class="pill">${divisions.length} divisions</span><span class="pill">Interface locale</span><span class="pill">Copie en un clic</span>`;
+function label(s){return (s||'').replace(/-/g,' ').replace(/\b\w/g,c=>c.toUpperCase())}
+function saveFav(){localStorage.setItem('agencyAgentFavorites', JSON.stringify([...favorites]));}
+function filtered(){const term=normalize(q.value);return agents.filter(a=>{const hay=normalize([a.name,a.description,a.division,a.path,a.content].join(' '));return (!term||hay.includes(term)) && (!division.value||a.division===division.value) && (view.value!=='fav'||favorites.has(a.id));});}
+function render(){const rows=filtered(); $('#countline').textContent = `${rows.length} agent(s) affiché(s)`; if(!rows.find(a=>a.id===selected)) selected = rows[0]?.id; list.innerHTML=''; if(!rows.length){list.innerHTML='<div class="empty">Aucun agent trouvé.</div>'; detail.innerHTML=''; return;} rows.forEach(a=>{const c=document.createElement('article'); c.className='card'+(a.id===selected?' active':''); c.onclick=()=>{selected=a.id; render();}; c.innerHTML=`<div class="card-title"><span class="emoji">${a.emoji}</span><span>${escapeHtml(a.name)}</span><span class="favorite ${favorites.has(a.id)?'fav':''}">${favorites.has(a.id)?'★':'☆'}</span></div><div class="desc">${escapeHtml(a.description)}</div><div class="meta"><span class="tag">${label(a.division)}</span><span class="tag">${escapeHtml(a.color)}</span></div>`; list.appendChild(c);}); renderDetail(agents.find(a=>a.id===selected)||rows[0]);}
+function renderDetail(a){detail.innerHTML=`<div class="detail-head"><div class="emoji">${a.emoji}</div><div><h2>${escapeHtml(a.name)}</h2><div class="desc">${escapeHtml(a.description)}</div><div class="meta"><span class="tag">${label(a.division)}</span><span class="tag">${escapeHtml(a.path)}</span></div></div></div><div class="actions"><button class="primary" id="copyPrompt">Copier prompt complet</button><button class="secondary" id="copyMd">Copier contenu</button><button class="ghost" id="toggleFav">${favorites.has(a.id)?'Retirer des favoris':'Ajouter aux favoris'}</button></div><div class="hint">Astuce : le prompt complet inclut le frontmatter. Le contenu démarre au titre Markdown.</div><div class="content"><pre>${escapeHtml(a.content)}</pre></div>`; $('#copyPrompt').onclick=()=>copy(a.prompt); $('#copyMd').onclick=()=>copy(a.content); $('#toggleFav').onclick=()=>{favorites.has(a.id)?favorites.delete(a.id):favorites.add(a.id); saveFav(); render();};}
+function escapeHtml(s){return String(s||'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));}
+async function copy(text){try{await navigator.clipboard.writeText(text);}catch(e){const t=document.createElement('textarea'); t.value=text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove();} const toast=$('#toast'); toast.classList.add('show'); setTimeout(()=>toast.classList.remove('show'),1200);}
+[q,division,view].forEach(el=>el.addEventListener('input',render));
+render();
+</script>
+</body>
+</html>
